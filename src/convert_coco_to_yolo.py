@@ -27,23 +27,25 @@ COCO_NAMES = [
 
 
 def parse_args() -> argparse.Namespace:
+    """Задаёт входные файлы и способ размещения изображений в наборе YOLO."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--annotations", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--class-id", type=int, default=14, help="COCO id класса bird (14)")
+    parser.add_argument("--class-id", type=int, default=14, help="Индекс bird в модели Ultralytics (14)")
     parser.add_argument("--copy-images", action=argparse.BooleanOptionalAction, default=True)
     return parser.parse_args()
 
 
 def main() -> None:
+    """Создаёт метки YOLO и YAML-описание выборки без запуска обучения."""
     args = parse_args()
     coco = json.loads(args.annotations.read_text(encoding="utf-8"))
     images = {item["id"]: item for item in coco["images"]}
     annotations = defaultdict(list)
 
     # В SOD4SB используется категория bird. Для совместимости с COCO-весами
-    # YOLO сохраняется идентификатор категории 14.
+    # YOLO сохраняется индекс класса 14 (не исходный category_id COCO).
     for ann in coco.get("annotations", []):
         if ann.get("iscrowd", 0):
             continue
@@ -61,17 +63,21 @@ def main() -> None:
         if not source.exists():
             source = args.images / filename.name
         if not source.exists():
-            print(f"WARNING: image not found: {image['file_name']}")
+            print(f"Изображение не найдено: {image['file_name']}")
             continue
 
         destination = image_out / filename.name
         if args.copy_images:
             shutil.copy2(source, destination)
         else:
-            destination.symlink_to(source.resolve())
+            # Повторный запуск допускается, если ссылка уже ведёт на тот же кадр.
+            if not destination.is_symlink() or destination.resolve() != source.resolve():
+                destination.symlink_to(source.resolve())
 
         lines = []
         width, height = image["width"], image["height"]
+        # Формат COCO: левый верхний угол и размеры. YOLO: центр и размеры,
+        # нормированные по ширине и высоте кадра. Рамки нулевой площади исключаются.
         for x, y, box_width, box_height in annotations[image_id]:
             box_width = max(0.0, min(box_width, width - x))
             box_height = max(0.0, min(box_height, height - y))
@@ -93,7 +99,7 @@ def main() -> None:
         "names": {index: name for index, name in enumerate(COCO_NAMES)},
     }
     (args.output / "dataset.yaml").write_text(yaml.safe_dump(dataset, sort_keys=False), encoding="utf-8")
-    print(f"Converted {converted} images to {args.output}")
+    print(f"Подготовлено изображений: {converted}")
 
 
 if __name__ == "__main__":

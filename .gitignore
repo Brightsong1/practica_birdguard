@@ -8,3 +8,8 @@ __pycache__/
 results/
 demo-output/
 data/
+models/
+*.pth
+demo/output/
+.ipynb_checkpoints/
+.birdguard.local.json

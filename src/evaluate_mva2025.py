@@ -14,6 +14,9 @@ def prepare_legacy_stack() -> None:
     """Обеспечивает совместимость inference-кода MVA2025 с используемыми версиями библиотек."""
     import torch
 
+    # При повторном выполнении ячейки notebook обёртка не должна накапливаться.
+    if getattr(torch.load, "_birdguard_trusted", False):
+        return
     original_load = torch.load
 
     def trusted_load(*args, **kwargs):
@@ -21,6 +24,7 @@ def prepare_legacy_stack() -> None:
         kwargs.setdefault("weights_only", False)
         return original_load(*args, **kwargs)
 
+    trusted_load._birdguard_trusted = True
     torch.load = trusted_load
 
     # Для архитектуры CenterNet в режиме инференса нативные операции ниже не вызываются.
@@ -30,13 +34,15 @@ def prepare_legacy_stack() -> None:
         extension_stub.__spec__ = importlib.machinery.ModuleSpec(
             "mmcv._ext", loader=None
         )
-        extension_stub.__getattr__ = lambda name: (
-            lambda *args, **kwargs: None
-        )
+        def unsupported_operation(*args, **kwargs):
+            raise RuntimeError("Архитектура требует нативные операции MMCV: установите полный MMCV.")
+
+        extension_stub.__getattr__ = lambda name: unsupported_operation
         sys.modules["mmcv._ext"] = extension_stub
 
 
 def parse_args() -> argparse.Namespace:
+    """Читает пути к данным, модели и файлу результатов."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--annotations", type=Path, required=True)
@@ -54,6 +60,7 @@ def normalize_device(device: str) -> str:
 
 
 def main() -> None:
+    """Получает предсказания CenterNet и оценивает их по COCO-разметке."""
     args = parse_args()
     prepare_legacy_stack()
 
@@ -70,6 +77,10 @@ def main() -> None:
         str(args.config), str(args.checkpoint), device=normalize_device(args.device)
     )
     predictions = []
+    # Модель имеет один класс; его индекс переводится в category_id разметки.
+    category_ids = coco.getCatIds()
+    if len(category_ids) != 1:
+        raise ValueError("Ожидается разметка с единственным классом bird.")
     for index, image_id in enumerate(image_ids, start=1):
         image = coco.loadImgs([image_id])[0]
         image_path = args.images / image["file_name"]
@@ -81,7 +92,8 @@ def main() -> None:
             predictions.append(
                 {
                     "image_id": image_id,
-                    "category_id": 0,
+                    "category_id": category_ids[0],
+                    # COCO хранит ширину и высоту вместо второго угла рамки.
                     "bbox": [x1, y1, x2 - x1, y2 - y1],
                     "score": score,
                 }

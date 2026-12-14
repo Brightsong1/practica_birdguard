@@ -1,0 +1,19 @@
+{
+  "python": "3.12.3",
+  "description": "Версии пакетов установленного окружения Python",
+  "packages": {
+    "torch": "2.15.0",
+    "ultralytics": "8.4.236",
+    "timm": "1.0.32",
+    "numpy": "2.5.5",
+    "mmengine": "0.10.7",
+    "mmcv-lite": "2.1.0",
+    "mmdet": "3.3.0",
+    "mmpretrain": "1.2.0",
+    "pycocotools": "2.0.11",
+    "opencv-python-headless": "5.1.0.95",
+    "Pillow": "13.0.0",
+    "matplotlib": "3.11.2",
+    "ipykernel": "7.4.0"
+  }
+}

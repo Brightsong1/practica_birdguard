@@ -30,8 +30,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    # В исходном проекте MVA2025 используются устаревшие зависимости.
-    # Функция подготавливает совместимый режим инференса до импорта MMDetection.
+    # Обход зависимости от нативных операций MMCV подключается до импорта MMDetection.
     prepare_legacy_stack()
     from mmdet.apis import inference_detector, init_detector
 
@@ -47,12 +46,12 @@ def main() -> None:
         boxes = result.bboxes.detach().cpu().numpy()
         scores = result.scores.detach().cpu().numpy()
         for box, score in zip(boxes, scores):
-            # Порог позволяет убрать слабые срабатывания с демонстрационного кадра.
+            # Порог влияет только на отображение, а не на расчёт метрик.
             if score < args.conf:
                 continue
             # CenterNet возвращает координаты левого верхнего и правого нижнего углов.
             x1, y1, x2, y2 = np.round(box).astype(int)
-            # OpenCV использует порядок цветов BGR; зелёная рамка хорошо заметна на кадре.
+            # Цвет задаётся в порядке BGR, принятом в OpenCV.
             cv2.rectangle(image, (x1, y1), (x2, y2), (0, 220, 0), 3)
             cv2.putText(
                 image,

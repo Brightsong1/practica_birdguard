@@ -9,6 +9,7 @@ from ultralytics import YOLO
 
 
 def main() -> None:
+    """Загружает YOLO и сохраняет предсказания класса bird для указанного источника."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--weights", default="yolov8n.pt")
     parser.add_argument("--source", required=True)
@@ -19,6 +20,7 @@ def main() -> None:
     args = parser.parse_args()
 
     model = YOLO(args.weights)
+    # Остальные классы COCO исключаются, чтобы отображать только птиц.
     model.predict(
         source=args.source,
         conf=args.conf,
@@ -32,7 +34,7 @@ def main() -> None:
         exist_ok=True,
         verbose=True,
     )
-    print(f"Saved demo results to {args.output}")
+    print(f"Результаты сохранены: {args.output}")
 
 
 if __name__ == "__main__":
